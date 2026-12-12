@@ -1,4 +1,3 @@
-// bankmanager.cpp - implementation of the account manager.
 #include "bankmanager.h"
 #include "input.h"
 #include "money.h"
@@ -58,6 +57,19 @@ int BankManager::findIndexByID(int accountID) const
     return -1;
 }
 
+// Saves the data, then prints the success message or a warning.
+void BankManager::reportChange(const std::string& successMessage)
+{
+    if (saveToFile())
+    {
+        std::cout << successMessage << "\n";
+    }
+    else
+    {
+        std::cout << "Warning: change made in memory but NOT saved to disk!\n";
+    }
+}
+
 // ======================= menu 1: add =======================
 
 void BankManager::addAccount()
@@ -77,17 +89,7 @@ void BankManager::addAccount()
     long long balance = readMoney("Enter Initial Balance: ");
 
     accounts.emplace_back(bank, name, id, balance);
-
-    if (saveToFile())
-    {
-        std::cout << "Account added and saved successfully!\n";
-    }
-    else
-    {
-        std::cout
-            << "Warning: account added in memory but NOT saved "
-            << "to disk!\n";
-    }
+    reportChange("Account added and saved successfully!");
 }
 
 // ======================= menu 2: browse =======================
@@ -125,8 +127,7 @@ void BankManager::displayAll() const
         << std::setw(widthBank) << "Bank Name"
         << std::right << std::setw(widthBalance) << "Balance" << "\n";
     std::cout
-        << std::string(widthID + widthName + widthBank + widthBalance,
-            '-')
+        << std::string(widthID + widthName + widthBank + widthBalance, '-')
         << "\n";
 
     for (const auto& acc : accounts)
@@ -153,13 +154,15 @@ void BankManager::queryAccount() const
     }
 
     std::cout << "1. Search by Account ID\n";
-    std::cout
-        << "2. Search by Account Holder Name "
+    std::cout << "2. Search by Account Holder Name "
         << "(not case-sensitive, partial match)\n";
-    int choice = -1;
-    parseInt(trim(readLine("Choose search method (1-2): ")), choice);
+    int choice = readMenuChoice("Choose search method (1-2, 0 to cancel): ", 2);
 
-    if (choice == 1)
+    if (choice == 0)
+    {
+        std::cout << "Search cancelled.\n";
+    }
+    else if (choice == 1)
     {
         int id = readPositiveID("Enter Account ID to search: ");
         int index = findIndexByID(id);
@@ -174,7 +177,7 @@ void BankManager::queryAccount() const
             std::cout << "No account found with ID " << id << ".\n";
         }
     }
-    else if (choice == 2)
+    else
     {
         std::string name = readName("Enter Account Holder Name to search: ");
         std::string wanted = toLower(name);
@@ -203,10 +206,6 @@ void BankManager::queryAccount() const
             std::cout << count << " account(s) found.\n";
         }
     }
-    else
-    {
-        std::cout << "Invalid choice.\n";
-    }
 }
 
 // ======================= menu 4: modify =======================
@@ -223,8 +222,9 @@ void BankManager::modifyAccount()
         return;
     }
 
+    User& acc = accounts[index];
     std::cout << "\nCurrent Information:\n";
-    accounts[index].display();
+    acc.display();
     std::cout << "\n(Press Enter to keep the current value)\n";
 
     std::string newBank = readOptionalName("Enter New Bank Name: ");
@@ -240,27 +240,18 @@ void BankManager::modifyAccount()
 
     if (!newBank.empty())
     {
-        accounts[index].setBankName(newBank);
+        acc.setBankName(newBank);
     }
     if (!newName.empty())
     {
-        accounts[index].setUserName(newName);
+        acc.setUserName(newName);
     }
     if (newBalance)
     {
-        accounts[index].setBalanceCents(*newBalance);
+        acc.setBalanceCents(*newBalance);   // value was already validated
     }
 
-    if (saveToFile())
-    {
-        std::cout << "Account updated successfully!\n";
-    }
-    else
-    {
-        std::cout
-            << "Warning: account updated in memory but NOT saved "
-            << "to disk!\n";
-    }
+    reportChange("Account updated successfully!");
 }
 
 // ======================= menu 5: delete =======================
@@ -283,17 +274,7 @@ void BankManager::deleteAccount()
     if (askYesNo("Are you sure you want to delete this account? (y/n): "))
     {
         accounts.erase(accounts.begin() + index);
-
-        if (saveToFile())
-        {
-            std::cout << "Account deleted successfully!\n";
-        }
-        else
-        {
-            std::cout
-                << "Warning: account deleted in memory but NOT saved "
-                << "to disk!\n";
-        }
+        reportChange("Account deleted successfully!");
     }
     else
     {
@@ -315,30 +296,22 @@ void BankManager::withdrawMoney()
         return;
     }
 
-    std::cout << "Current Balance: " << accounts[index].getBalanceString()
-        << "\n";
+    User& acc = accounts[index];
+    std::cout << "Current Balance: " << acc.getBalanceString() << "\n";
     long long amount = readMoney("Enter amount to withdraw: ");
 
-    if (amount <= 0)
+    if (amount == 0)    // readMoney never returns a negative value
     {
         std::cout << "Withdrawal failed! Amount must be greater than zero.\n";
     }
-    else if (amount > accounts[index].getBalanceCents())
+    else if (!acc.withdraw(amount))
     {
         std::cout << "Withdrawal failed! Insufficient funds.\n";
     }
     else
     {
-        accounts[index].withdraw(amount);
-        std::cout << "Withdrawal successful! New Balance: "
-            << accounts[index].getBalanceString() << "\n";
-
-        if (!saveToFile())
-        {
-            std::cout
-                << "Warning: transaction done in memory but NOT saved "
-                << "to disk!\n";
-        }
+        reportChange("Withdrawal successful! New Balance: "
+            + acc.getBalanceString());
     }
 }
 
@@ -356,32 +329,23 @@ void BankManager::depositMoney()
         return;
     }
 
-    std::cout << "Current Balance: " << accounts[index].getBalanceString()
-        << "\n";
+    User& acc = accounts[index];
+    std::cout << "Current Balance: " << acc.getBalanceString() << "\n";
     long long amount = readMoney("Enter amount to deposit: ");
 
-    if (amount <= 0)
+    if (amount == 0)    // readMoney never returns a negative value
     {
         std::cout << "Deposit failed! Amount must be greater than zero.\n";
     }
-    else if (accounts[index].deposit(amount))
+    else if (!acc.deposit(amount))
     {
-        std::cout << "Deposit successful! New Balance: "
-            << accounts[index].getBalanceString() << "\n";
-
-        if (!saveToFile())
-        {
-            std::cout
-                << "Warning: transaction done in memory but NOT saved "
-                << "to disk!\n";
-        }
+        std::cout << "Deposit failed! The balance would exceed the maximum "
+            << "allowed (" << Money::format(Money::MAX_CENTS) << ").\n";
     }
     else
     {
-        std::cout
-            << "Deposit failed! The balance would exceed the maximum "
-            << "allowed ("
-            << Money::format(Money::MAX_CENTS) << ").\n";
+        reportChange("Deposit successful! New Balance: "
+            + acc.getBalanceString());
     }
 }
 
@@ -389,7 +353,7 @@ void BankManager::depositMoney()
 
 // Copies the original file to "<file>.bak" once, before the first save that
 // follows a load which skipped bad lines. Returns false if the copy failed.
-bool BankManager::createBackupIfNeeded() const
+bool BankManager::createBackupIfNeeded()
 {
     if (!backupNeeded)
     {
@@ -421,15 +385,13 @@ bool BankManager::createBackupIfNeeded() const
 
 // Safe save: write everything to a temporary file first, check that the write
 // worked, and only then replace the real file. A crash can never leave a
-// half-written accounts.txt.
-bool BankManager::saveToFile() const
+// half-written accounts file.
+bool BankManager::saveToFile()
 {
     if (loadFailed)
     {
-        std::cerr
-            << "Error: the data file could not be read at startup, "
-            << "so saving is "
-            "disabled to avoid overwriting it.\n";
+        std::cerr << "Error: the data file could not be read at startup, "
+            << "so saving is disabled to avoid overwriting it.\n";
         return false;
     }
     if (!createBackupIfNeeded())
@@ -455,8 +417,7 @@ bool BankManager::saveToFile() const
 
         if (!fout)
         {
-            std::cerr << "Error: failed while writing \"" << tempPath
-                << "\".\n";
+            std::cerr << "Error: failed while writing \"" << tempPath << "\".\n";
             return false;
         }
     }   // the file is closed here
@@ -476,7 +437,7 @@ bool BankManager::saveToFile() const
 // Loads the file line by line. A line is accepted only if it has exactly four
 // fields, non-empty names, a positive integer ID, a valid balance and an ID
 // that was not used before. Bad lines are reported and skipped.
-bool BankManager::loadFromFile()
+void BankManager::loadFromFile()
 {
     std::ifstream fin(dataFile);
     if (!fin.is_open())
@@ -488,7 +449,7 @@ bool BankManager::loadFromFile()
             std::cerr << "[Error] Cannot read \"" << dataFile
                 << "\". Saving is disabled to protect your data.\n";
         }
-        return false;               // a missing file is normal on the first run
+        return;                     // a missing file is normal on the first run
     }
 
     loadFailed = false;
@@ -503,12 +464,6 @@ bool BankManager::loadFromFile()
     {
         lineNumber++;
 
-        // Remove the invisible UTF-8 marker that some editors put at the file
-        // start.
-        if (lineNumber == 1 && line.compare(0, 3, "\xEF\xBB\xBF") == 0)
-        {
-            line.erase(0, 3);
-        }
         if (trim(line).empty())
         {
             continue;               // ignore blank lines
@@ -544,13 +499,11 @@ bool BankManager::loadFromFile()
         if (problem != nullptr)
         {
             std::cerr << "[Warning] Line " << lineNumber << " in \"" << dataFile
-                << "\" "
-                << problem << " and was skipped.\n";
+                << "\" " << problem << " and was skipped.\n";
             backupNeeded = true;
             continue;
         }
 
         accounts.emplace_back(trim(fields[0]), trim(fields[1]), id, cents);
     }
-    return true;
 }

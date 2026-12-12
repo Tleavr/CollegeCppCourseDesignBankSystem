@@ -1,4 +1,3 @@
-// money.cpp - implementation of the money module.
 #include "money.h"
 
 namespace Money
@@ -8,10 +7,8 @@ namespace Money
         std::string result = std::to_string(cents / 100) + ".";
         int fraction = static_cast<int>(cents % 100);
 
-        // tens digit of cents
-        result += static_cast<char>('0' + fraction / 10);
-        // units digit of cents
-        result += static_cast<char>('0' + fraction % 10);
+        result += static_cast<char>('0' + fraction / 10);   // tens of cents
+        result += static_cast<char>('0' + fraction % 10);   // units of cents
         return result;
     }
 
@@ -20,20 +17,25 @@ namespace Money
         size_t i = 0;
         const size_t n = text.size();
         long long whole = 0;
-        int wholeDigits = 0;
+        int digitCount = 0;     // all digits before the decimal point
+        int significant = 0;    // digits counted from the first non-zero one
 
-        // Part before the decimal point (at most 13 digits, so no overflow).
         while (i < n && text[i] >= '0' && text[i] <= '9')
         {
-            wholeDigits++;
-            if (wholeDigits > 13)
+            digitCount++;
+            // Leading zeros are allowed and do not count toward the limit.
+            if (significant > 0 || text[i] != '0')
             {
-                return false;
+                significant++;
+                if (significant > 13)
+                {
+                    return false;  // at most 13 digits: no overflow possible
+                }
             }
             whole = whole * 10 + (text[i] - '0');
             i++;
         }
-        if (wholeDigits == 0)
+        if (digitCount == 0)
         {
             return false;   // empty text, sign, or letter at the start
         }

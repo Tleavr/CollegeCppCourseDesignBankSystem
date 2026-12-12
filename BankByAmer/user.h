@@ -1,4 +1,3 @@
-// user.h - Module 3: one bank account (data + basic rules).
 #pragma once
 #include <string>
 
@@ -11,8 +10,9 @@ private:
     long long balanceCents;     // balance in cents (never negative)
 
 public:
-    User(const std::string& bank = "", const std::string& name = "",
-         int id = 0, long long cents = 0);
+    // The values must already be valid (checked by the input module).
+    User(const std::string& bank, const std::string& name,
+        int id, long long cents);
 
     // ---- getters ----
     const std::string& getBankName() const;
@@ -27,9 +27,8 @@ public:
     bool setBalanceCents(long long cents);      // false if out of range
 
     // ---- transactions ----
-    // amount > 0 and below the maximum
-    bool deposit(long long cents);
-    bool withdraw(long long cents);             // 0 < amount <= balance
+    bool deposit(long long cents);              // false if not allowed
+    bool withdraw(long long cents);             // false if not allowed
 
     // ---- output ----
     void display() const;                       // prints the 4 fields

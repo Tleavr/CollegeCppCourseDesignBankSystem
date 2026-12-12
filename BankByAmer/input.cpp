@@ -1,4 +1,3 @@
-// input.cpp - implementation of the safe input module.
 #include "input.h"
 #include "money.h"
 #include <cctype>
@@ -60,7 +59,7 @@ int readMenuChoice(const std::string& prompt, int maxChoice)
 {
     while (true)
     {
-        int choice;
+        int choice = 0;
         if (parseInt(trim(readLine(prompt)), choice) && choice <= maxChoice)
         {
             return choice;
@@ -74,13 +73,12 @@ int readPositiveID(const std::string& prompt)
 {
     while (true)
     {
-        int id;
+        int id = 0;
         if (parseInt(trim(readLine(prompt)), id) && id > 0)
         {
             return id;
         }
-        std::cout
-            << "Invalid ID! Account ID must be a positive whole number "
+        std::cout << "Invalid ID! Account ID must be a positive whole number "
             << "(max 9 digits).\n";
     }
 }
@@ -93,7 +91,7 @@ long long readMoney(const std::string& prompt)
 {
     while (true)
     {
-        long long cents;
+        long long cents = 0;
         if (Money::parse(trim(readLine(prompt)), cents))
         {
             return cents;
@@ -109,10 +107,10 @@ std::optional<long long> readOptionalMoney(const std::string& prompt)
         std::string line = trim(readLine(prompt));
         if (line.empty())
         {
-            return std::nullopt;    // user pressed Enter: keep the old value
+            return std::nullopt;    // Enter: keep the old value
         }
 
-        long long cents;
+        long long cents = 0;
         if (Money::parse(line, cents))
         {
             return cents;
@@ -136,19 +134,6 @@ static std::string checkName(const std::string& name)
     {
         return "Commas (',') are not allowed because the file uses commas "
             "as separators.\n";
-    }
-    for (unsigned char c : name)
-    {
-        if (c < 32 || c > 126)      // only printable English characters
-        {
-            return "Only English letters, digits and basic symbols are "
-                "allowed.\n";
-        }
-    }
-    if (name[0] == '=' || name[0] == '+' || name[0] == '-' || name[0] == '@')
-    {
-        return "Names cannot start with '=', '+', '-' or '@' "
-            "(Excel formula safety).\n";
     }
     return "";
 }
@@ -174,7 +159,7 @@ std::string readOptionalName(const std::string& prompt)
         std::string name = trim(readLine(prompt));
         if (name.empty())
         {
-            return "";              // user pressed Enter: keep the old value
+            return "";              // Enter: keep the old value
         }
 
         std::string error = checkName(name);

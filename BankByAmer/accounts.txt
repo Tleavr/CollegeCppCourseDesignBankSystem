@@ -1,1 +1,2 @@
-amer,dawei,238237,39183.40
+CIB,Ali Hassan,101,1000.50
+NBE,Sara Ahmed,102,500.25

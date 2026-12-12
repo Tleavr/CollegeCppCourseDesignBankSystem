@@ -1,4 +1,3 @@
-// main.cpp - Module 5: program entry point and the main menu loop.
 #include <iostream>
 #include "bankmanager.h"
 #include "input.h"
@@ -68,8 +67,7 @@ int main()
             case 0:
                 if (manager.saveToFile())
                 {
-                    std::cout
-                        << "Data saved. Thank you for using the system. "
+                    std::cout << "Data saved. Thank you for using the system. "
                         << "Goodbye!\n";
                     running = false;
                 }
