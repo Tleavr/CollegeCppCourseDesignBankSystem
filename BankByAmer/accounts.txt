@@ -1,2 +1,2 @@
-CIB,Ali Hassan,101,1000.50
-NBE,Sara Ahmed,102,500.25
+CIB,Ali,1,100.50
+NBE,Good,8,20.00

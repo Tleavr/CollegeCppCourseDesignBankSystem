@@ -32,6 +32,35 @@ static std::vector<std::string> splitCSV(const std::string& line)
     return fields;
 }
 
+// Number of characters shown on screen. UTF-8 continuation bytes (10xxxxxx)
+// are not counted, so Arabic and other multi-byte names align correctly.
+static size_t displayWidth(const std::string& text)
+{
+    size_t width = 0;
+    for (unsigned char c : text)
+    {
+        if ((c & 0xC0) != 0x80)
+        {
+            width++;
+        }
+    }
+    return width;
+}
+
+// Pads text with spaces on the right (left-aligned column).
+static std::string padRight(const std::string& text, size_t width)
+{
+    size_t w = displayWidth(text);
+    return w >= width ? text : text + std::string(width - w, ' ');
+}
+
+// Pads text with spaces on the left (right-aligned column).
+static std::string padLeft(const std::string& text, size_t width)
+{
+    size_t w = displayWidth(text);
+    return w >= width ? text : std::string(width - w, ' ') + text;
+}
+
 // ======================= constructor / helpers =======================
 
 BankManager::BankManager(const std::string& filename)
@@ -112,8 +141,8 @@ void BankManager::displayAll() const
     for (const auto& acc : accounts)
     {
         widthID = std::max(widthID, std::to_string(acc.getAccountID()).size());
-        widthName = std::max(widthName, acc.getUserName().size());
-        widthBank = std::max(widthBank, acc.getBankName().size());
+        widthName = std::max(widthName, displayWidth(acc.getUserName()));
+        widthBank = std::max(widthBank, displayWidth(acc.getBankName()));
         widthBalance = std::max(widthBalance, acc.getBalanceString().size());
     }
     widthID += 2;
@@ -121,23 +150,22 @@ void BankManager::displayAll() const
     widthBank += 2;
     widthBalance += 2;
 
-    std::cout << std::left
-        << std::setw(widthID) << "Account ID"
-        << std::setw(widthName) << "Account Name"
-        << std::setw(widthBank) << "Bank Name"
-        << std::right << std::setw(widthBalance) << "Balance" << "\n";
+    std::cout
+        << padRight("Account ID", widthID)
+        << padRight("Account Name", widthName)
+        << padRight("Bank Name", widthBank)
+        << padLeft("Balance", widthBalance) << "\n";
     std::cout
         << std::string(widthID + widthName + widthBank + widthBalance, '-')
         << "\n";
 
     for (const auto& acc : accounts)
     {
-        std::cout << std::left
-            << std::setw(widthID) << acc.getAccountID()
-            << std::setw(widthName) << acc.getUserName()
-            << std::setw(widthBank) << acc.getBankName()
-            << std::right << std::setw(widthBalance)
-            << acc.getBalanceString() << "\n";
+        std::cout
+            << padRight(std::to_string(acc.getAccountID()), widthID)
+            << padRight(acc.getUserName(), widthName)
+            << padRight(acc.getBankName(), widthBank)
+            << padLeft(acc.getBalanceString(), widthBalance) << "\n";
     }
     std::cout << "\nTotal accounts: " << accounts.size() << "\n";
 }
@@ -481,6 +509,10 @@ void BankManager::loadFromFile()
         else if (trim(fields[0]).empty() || trim(fields[1]).empty())
         {
             problem = "has an empty bank/user name";
+        }
+        else if (trim(fields[0]).size() > 40 || trim(fields[1]).size() > 40)
+        {
+            problem = "has a bank/user name longer than 40 characters";
         }
         else if (!parseInt(trim(fields[2]), id)
             || !Money::parse(trim(fields[3]), cents))

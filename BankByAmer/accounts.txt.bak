@@ -1,0 +1,8 @@
+CIB,Ali,1,100.50
+CIB,Bad,2,nan
+CIB,Dup,1,50
+CIB,Bad2,3,12abc
+CIB,Three,4
+,Empty,5,10
+CIB,Neg,6,-5
+NBE,Good,8,20.00
