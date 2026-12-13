@@ -12,8 +12,15 @@ int main()
 
     while (true)
     {
-        cout << "\n1.Add  2.Browse  3.Query  4.Modify  5.Delete  "
-            "6.Withdraw  7.Deposit  0.Exit\n";
+        cout << "1.Add" << endl;
+        cout << "2.Browse" << endl;
+        cout << "3.Query" << endl;
+        cout << "4.Modify" << endl;
+        cout << "5.Delete" << endl;
+        cout << "6.Withdraw" << endl;
+        cout << "7.Deposit" << endl;
+        cout << "0.Exit" << endl;
+
         switch (readInt("Choose: ", 0, 7))
         {
         case 1:

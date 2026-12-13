@@ -32,7 +32,7 @@ string lower(string s)
 // the program stops. Data is saved after every change, so nothing is lost.
 static string readRaw(const string& prompt)
 {
-    cout << prompt;
+    cout << prompt << "\n";
     string line;
     if (!getline(cin, line))
     {
