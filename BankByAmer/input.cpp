@@ -1,178 +1,127 @@
 #include "input.h"
-#include "money.h"
 #include <cctype>
+#include <cmath>
+#include <algorithm>
 #include <iostream>
 
-std::string trim(const std::string& text)
-{
-    size_t first = text.find_first_not_of(" \t\r\n");
-    if (first == std::string::npos)
-    {
-        return "";
-    }
-    size_t last = text.find_last_not_of(" \t\r\n");
-    return text.substr(first, last - first + 1);
+using namespace std;
+
+// Removes spaces and tabs at both ends.
+string trim(const string& s) {
+    size_t first = s.find_first_not_of(" \t\r");
+    if (first == string::npos) return "";           // only spaces: becomes empty
+    size_t last = s.find_last_not_of(" \t\r");
+    return s.substr(first, last - first + 1);
 }
 
-std::string toLower(std::string text)
-{
-    for (char& c : text)
-    {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-    return text;
+// Converts to lower case, so searches ignore letter case.
+string lower(string s) {
+    for (char& c : s) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    return s;
 }
 
-std::string readLine(const std::string& prompt)
-{
-    std::cout << prompt;
-    std::string line;
-    if (!std::getline(std::cin, line))
-    {
-        throw InputClosed();    // end of input: stop instead of looping forever
-    }
+// Reads one line and shows the prompt. If the input is closed (Ctrl+Z / Ctrl+D),
+// the program stops. Data is saved after every change, so nothing is lost.
+static string readRaw(const string& prompt) {
+    cout << prompt;
+    string line;
+    if (!getline(cin, line)) exit(0);
     return line;
 }
 
-bool parseInt(const std::string& text, int& value)
-{
-    // Up to 9 digits always fits in an int, so overflow is impossible.
-    if (text.empty() || text.size() > 9)
-    {
-        return false;
-    }
-
-    int result = 0;
-    for (char c : text)
-    {
-        if (c < '0' || c > '9')
-        {
-            return false;
-        }
-        result = result * 10 + (c - '0');
-    }
-    value = result;
-    return true;
-}
-
-int readMenuChoice(const std::string& prompt, int maxChoice)
-{
-    while (true)
-    {
-        int choice = 0;
-        if (parseInt(trim(readLine(prompt)), choice) && choice <= maxChoice)
-        {
-            return choice;
-        }
-        std::cout << "Invalid choice! Please enter a number from 0 to "
-            << maxChoice << ".\n";
-    }
-}
-
-int readPositiveID(const std::string& prompt)
-{
-    while (true)
-    {
-        int id = 0;
-        if (parseInt(trim(readLine(prompt)), id) && id > 0)
-        {
-            return id;
-        }
-        std::cout << "Invalid ID! Account ID must be a positive whole number "
-            << "(max 9 digits).\n";
-    }
-}
-
-static const char* MONEY_HELP =
-"Invalid amount! Use digits with at most 2 decimals (e.g. 150 or 150.75),\n"
-"no signs, maximum 1000000000000.00.\n";
-
-long long readMoney(const std::string& prompt)
-{
-    while (true)
-    {
-        long long cents = 0;
-        if (Money::parse(trim(readLine(prompt)), cents))
-        {
-            return cents;
-        }
-        std::cout << MONEY_HELP;
-    }
-}
-
-std::optional<long long> readOptionalMoney(const std::string& prompt)
-{
-    while (true)
-    {
-        std::string line = trim(readLine(prompt));
-        if (line.empty())
-        {
-            return std::nullopt;    // Enter: keep the old value
-        }
-
-        long long cents = 0;
-        if (Money::parse(line, cents))
-        {
-            return cents;
-        }
-        std::cout << MONEY_HELP;
-    }
-}
-
-// Returns an error message, or "" when the name is acceptable.
-static std::string checkName(const std::string& name)
-{
-    if (name.empty())
-    {
-        return "Input cannot be empty! Please try again.\n";
-    }
-    if (name.size() > 40)
-    {
-        return "Name is too long (maximum 40 characters).\n";
-    }
-    if (name.find(',') != std::string::npos)
-    {
-        return "Commas (',') are not allowed because the file uses commas "
-            "as separators.\n";
-    }
+// Returns an error message, or "" if the (already trimmed) text is acceptable.
+static string checkText(const string& s) {
+    if (s.empty()) return "Input cannot be empty!\n";
+    if (s.find(',') != string::npos) return "Commas (',') are not allowed.\n";
     return "";
 }
 
-std::string readName(const std::string& prompt)
-{
-    while (true)
-    {
-        std::string name = trim(readLine(prompt));
-        std::string error = checkName(name);
-        if (error.empty())
-        {
-            return name;
-        }
-        std::cout << error;
+string readText(const string& prompt) {
+    while (true) {
+        string s = trim(readRaw(prompt));
+        string error = checkText(s);
+        if (error.empty()) return s;
+        cout << error;
     }
 }
 
-std::string readOptionalName(const std::string& prompt)
-{
-    while (true)
-    {
-        std::string name = trim(readLine(prompt));
-        if (name.empty())
-        {
-            return "";              // Enter: keep the old value
-        }
-
-        std::string error = checkName(name);
-        if (error.empty())
-        {
-            return name;
-        }
-        std::cout << error;
+// Enter (or only spaces) returns "" so the caller keeps the old value.
+string readOptionalText(const string& prompt) {
+    while (true) {
+        string s = trim(readRaw(prompt));
+        if (s.empty()) return "";
+        string error = checkText(s);
+        if (error.empty()) return s;
+        cout << error;
     }
 }
 
-bool askYesNo(const std::string& prompt)
-{
-    std::string answer = toLower(trim(readLine(prompt)));
-    return answer == "y" || answer == "yes";
+int readInt(const string& prompt, int lo, int hi) {
+    while (true) {
+        string s = trim(readRaw(prompt));
+        // Only digits, at most 9 of them, so stoi can never overflow.
+        bool digits = !s.empty() && s.size() <= 9 &&
+            all_of(s.begin(), s.end(), [](unsigned char c) { return isdigit(c); });
+        if (digits) {
+            int v = stoi(s);
+            if (v >= lo && v <= hi) return v;
+        }
+        cout << "Invalid! Enter a whole number from " << lo << " to " << hi << ".\n";
+    }
+}
+
+// Accepts only plain digits with at most one dot and at most 2 decimals:
+// "150", "150.5", "150.75". Rejects signs (+ -), spaces, letters, exponents (1e2).
+static bool parseAmount(const string& s, double& value) {
+    int digits = 0, dots = 0, decimals = 0;
+    for (char c : s) {
+        if (isdigit(static_cast<unsigned char>(c))) {
+            digits++;
+            if (dots > 0) decimals++;
+        }
+        else if (c == '.') {
+            dots++;
+        }
+        else {
+            return false;                           // any other character is invalid
+        }
+    }
+    if (digits == 0 || dots > 1 || decimals > 2) return false;
+
+    try {
+        value = stod(s);                            // safe: only digits and one dot
+    }
+    catch (...) {
+        return false;                               // number too large
+    }
+    return isfinite(value);
+}
+
+double readAmount(const string& prompt, bool allowZero) {
+    while (true) {
+        double v = 0;
+        if (parseAmount(trim(readRaw(prompt)), v) && (allowZero || v > 0)) return v;
+        cout << "Invalid amount! Use a number with at most 2 decimals (e.g. 150 or 150.75).\n";
+    }
+}
+
+// Enter returns -1, which means "keep the old value".
+double readOptionalAmount(const string& prompt) {
+    while (true) {
+        string s = trim(readRaw(prompt));
+        if (s.empty()) return -1;
+        double v = 0;
+        if (parseAmount(s, v)) return v;
+        cout << "Invalid amount! Use a number with at most 2 decimals (e.g. 150 or 150.75).\n";
+    }
+}
+
+// Asks until the answer is y/yes or n/no. Returns true for yes.
+bool askYesNo(const string& prompt) {
+    while (true) {
+        string s = lower(trim(readRaw(prompt)));
+        if (s == "y" || s == "yes") return true;
+        if (s == "n" || s == "no") return false;
+        cout << "Please answer y or n.\n";
+    }
 }

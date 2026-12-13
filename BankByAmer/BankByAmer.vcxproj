@@ -139,17 +139,13 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="bankmanager.h" />
+    <ClInclude Include="bank.h" />
     <ClInclude Include="input.h" />
-    <ClInclude Include="money.h" />
-    <ClInclude Include="user.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="bankmanager.cpp" />
+    <ClCompile Include="bank.cpp" />
     <ClCompile Include="input.cpp" />
     <ClCompile Include="main.cpp" />
-    <ClCompile Include="money.cpp" />
-    <ClCompile Include="user.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

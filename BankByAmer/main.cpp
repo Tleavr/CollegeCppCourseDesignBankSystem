@@ -1,92 +1,33 @@
-#include <iostream>
-#include "bankmanager.h"
+#include "bank.h"
 #include "input.h"
+#include <iostream>
 
-// Prints the main menu.
-static void showMenu()
-{
-    std::cout << "\n============================================\n";
-    std::cout << "     Bank Account Management System\n";
-    std::cout << "============================================\n";
-    std::cout << "  1. Add New Account\n";
-    std::cout << "  2. Browse All Accounts\n";
-    std::cout << "  3. Query Account (Search)\n";
-    std::cout << "  4. Modify Account Information\n";
-    std::cout << "  5. Delete Account\n";
-    std::cout << "  6. Withdraw Money\n";
-    std::cout << "  7. Deposit Money\n";
-    std::cout << "  8. Save Accounts to File\n";
-    std::cout << "  0. Exit\n";
-    std::cout << "============================================\n";
-}
+using namespace std;
 
-int main()
-{
-    BankManager manager("accounts.txt");    // loads the saved accounts
-    bool running = true;
+// Shows the menu, reads the choice, and calls the matching function.
+int main() {
+    loadAccounts();                             // load the saved accounts first
+    cout << "*** Bank Account Management System ***\n";
 
-    std::cout << "***** Welcome to the Bank Account Management System! *****\n";
+    while (true) {
+        cout << "1.Add " <<endl;
+        cout << "2.Browse " << endl;
+        cout << "3.Query " << endl;
+        cout << "4.Modify " << endl;
+        cout << "5.Delete " << endl;
+        cout << "6.Withdraw " << endl;
+        cout << "7.Deposit " << endl;
+        cout << "0.Exit\n";
 
-    try
-    {
-        while (running)
-        {
-            showMenu();
-            int choice = readMenuChoice("Please choose an option (0-8): ", 8);
-
-            switch (choice)
-            {
-            case 1:
-                manager.addAccount();
-                break;
-            case 2:
-                manager.displayAll();
-                break;
-            case 3:
-                manager.queryAccount();
-                break;
-            case 4:
-                manager.modifyAccount();
-                break;
-            case 5:
-                manager.deleteAccount();
-                break;
-            case 6:
-                manager.withdrawMoney();
-                break;
-            case 7:
-                manager.depositMoney();
-                break;
-            case 8:
-                if (manager.saveToFile())
-                {
-                    std::cout << "All accounts saved to "
-                        << manager.getDataFile() << " successfully!\n";
-                }
-                break;
-            case 0:
-                if (manager.saveToFile())
-                {
-                    std::cout << "Data saved. Thank you for using the system. "
-                        << "Goodbye!\n";
-                    running = false;
-                }
-                else if (askYesNo("Saving FAILED. Exit anyway and lose "
-                    "unsaved changes? (y/n): "))
-                {
-                    std::cout << "Goodbye!\n";
-                    running = false;
-                }
-                break;
-            }
+        switch (readInt("Choose: ", 0, 7)) {
+        case 1: addAccount(); break;
+        case 2: browseAccounts(); break;
+        case 3: queryAccount(); break;
+        case 4: modifyAccount(); break;
+        case 5: deleteAccount(); break;
+        case 6: withdrawMoney(); break;
+        case 7: depositMoney(); break;
+        case 0: cout << "Goodbye!\n"; return 0;
         }
     }
-    catch (const InputClosed&)
-    {
-        // Input stream ended (Ctrl+Z / Ctrl+D): save and leave cleanly.
-        std::cout << "\nInput closed. Saving and exiting...\n";
-        manager.saveToFile();
-    }
-
-    return 0;
 }
