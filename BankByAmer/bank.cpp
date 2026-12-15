@@ -1,6 +1,7 @@
 #include "bank.h"
 #include "input.h"
-#include <cmath>
+#include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -11,11 +12,11 @@ using namespace std;
 vector<Account> accounts;
 static const string FILE_NAME = "accounts.txt";
 
-// Formats a balance with exactly 2 decimals, e.g. 150.5 -> "150.50".
-static string money(double v)
+// Formats a balance in cents with exactly 2 decimals, e.g. 15050 -> "150.50".
+static string money(long long cents)
 {
     ostringstream out;
-    out << fixed << setprecision(2) << v;
+    out << cents / 100 << '.' << setw(2) << setfill('0') << cents % 100;
     return out.str();
 }
 
@@ -28,40 +29,57 @@ static void showAccount(const Account& a)
 
 // ======================= file storage =======================
 
-// Reads accounts.txt. Bad lines, unusable balances and duplicate IDs are skipped.
+// Reads accounts.txt. Lines starting with '#' and blank lines are ignored.
+// Bad lines, unusable balances and duplicate IDs are skipped, counted, and reported with a warning.
 void loadAccounts()
 {
     accounts.clear(); // start from an empty list
     ifstream in(FILE_NAME);
     string line;
+    int rejected = 0; // number of invalid lines skipped
     while (getline(in, line))
     {
+        if (trim(line).empty() || line[0] == '#')
+        {
+            continue; // comment or blank line: ignored silently
+        }
         stringstream ss(line);
         string id, bal;
         Account a;
+        a.balance = 0;
+        bool valid = false;
         if (getline(ss, id, ',') && getline(ss, a.bank, ',') && getline(ss, a.name, ',') &&
             getline(ss, bal))
         {
-            try
+            // The ID must be only digits (at most 9), so "12abc" is rejected instead of read as 12.
+            string idText = trim(id);
+            bool digitsOnly = !idText.empty() && idText.size() <= 9 &&
+                all_of(idText.begin(), idText.end(), [](unsigned char c) { return isdigit(c); });
+            if (digitsOnly)
             {
-                a.id = stoi(id);
-                a.balance = stod(bal);
-            }
-            catch (...)
-            {
-                continue; // not a number: skip this line
-            }
-            bool valid = a.id > 0 && !trim(a.bank).empty() && !trim(a.name).empty() &&
-                isfinite(a.balance) && a.balance >= 0;
-            if (valid && findAccount(a.id) == -1) // skip duplicate IDs
-            {
-                accounts.push_back(a);
+                a.id = stoi(idText); // at most 9 digits, so stoi cannot throw
+                valid = a.id > 0 && !trim(a.bank).empty() && !trim(a.name).empty() &&
+                    parseAmount(trim(bal), a.balance) && findAccount(a.id) == -1; // no duplicate IDs
             }
         }
+        if (valid)
+        {
+            accounts.push_back(a);
+        }
+        else
+        {
+            rejected++;
+        }
+    }
+    if (rejected > 0)
+    {
+        cout << "Warning: " << rejected << " invalid line(s) in " << FILE_NAME
+            << " were skipped. They will be REMOVED the next time the file is saved.\n"
+            << "Edit the file only through this program.\n";
     }
 }
 
-// Writes all accounts to the file. Returns false if the file could not be written.
+// Writes all accounts to the file, with a note at the top. Returns false if the write failed.
 bool saveAccounts()
 {
     ofstream out(FILE_NAME);
@@ -69,10 +87,11 @@ bool saveAccounts()
     {
         return false;
     }
-    out << fixed << setprecision(2);
+    out << "# Bank accounts file. Do not edit by hand: use the program menus.\n";
+    out << "# Format per line: id,bank,name,balance. Invalid lines are skipped and removed on save.\n";
     for (const Account& a : accounts)
     {
-        out << a.id << ',' << a.bank << ',' << a.name << ',' << a.balance << '\n';
+        out << a.id << ',' << a.bank << ',' << a.name << ',' << money(a.balance) << '\n';
     }
     out.flush();
     return static_cast<bool>(out);
@@ -117,7 +136,7 @@ void addAccount()
     }
     string bank = readText("Bank name: ");
     string name = readText("Account name: ");
-    double balance = readAmount("Initial balance: ", true);
+    long long balance = readAmount("Initial balance: ", true);
     accounts.push_back({ id, bank, name, balance });
     reportChange("Account added and saved successfully!");
 }
@@ -183,7 +202,7 @@ void modifyAccount()
 
     string bank = readOptionalText("New bank name (" + a.bank + "): ");
     string name = readOptionalText("New account name (" + a.name + "): ");
-    double balance = readOptionalAmount("New balance (" + money(a.balance) + "): ");
+    long long balance = readOptionalAmount("New balance (" + money(a.balance) + "): ");
 
     if (bank.empty() && name.empty() && balance < 0)
     {
@@ -234,7 +253,7 @@ void withdrawMoney()
         return;
     }
     Account& a = accounts[i];
-    double amount = readAmount("Amount to withdraw: ", false);
+    long long amount = readAmount("Amount to withdraw: ", false);
     if (amount > a.balance)
     {
         cout << "Withdrawal failed! Insufficient funds.\n";
@@ -254,7 +273,7 @@ void depositMoney()
         return;
     }
     Account& a = accounts[i];
-    double amount = readAmount("Amount to deposit: ", false);
+    long long amount = readAmount("Amount to deposit: ", false);
     a.balance += amount;
     reportChange("Deposit successful! New balance: " + money(a.balance));
 }

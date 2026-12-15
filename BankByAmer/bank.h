@@ -5,10 +5,10 @@
 // One bank account. Saved to the file as one line: id,bank,name,balance
 struct Account
 {
-    int id;           // unique positive ID
-    std::string bank; // bank name
-    std::string name; // account holder name
-    double balance;   // current balance (never negative)
+    int id;            // unique positive ID
+    std::string bank;  // bank name
+    std::string name;  // account holder name
+    long long balance; // current balance in cents: 150.75 is stored as 15075 (never negative)
 };
 
 // All accounts kept in memory while the program runs (defined in bank.cpp).

@@ -1,10 +1,14 @@
 #include "input.h"
 #include <algorithm>
 #include <cctype>
-#include <cmath>
+#include <cstdlib>
 #include <iostream>
 
 using namespace std;
+
+// Message shown when an amount is not acceptable.
+static const string AMOUNT_ERROR =
+"Invalid amount! Use a number up to 999999999.99 with at most 2 decimals (e.g. 150 or 150.75).\n";
 
 // Removes spaces and tabs at both ends.
 string trim(const string& s)
@@ -108,61 +112,54 @@ int readInt(const string& prompt, int lo, int hi)
     }
 }
 
-// Accepts only plain digits with at most one dot and at most 2 decimals:
-// "150", "150.5", "150.75". Rejects signs (+ -), spaces, letters, exponents (1e2).
-static bool parseAmount(const string& s, double& value)
+// Converts text to cents with integer arithmetic only (no floating point):
+// "150" -> 15000, "150.5" -> 15050, "150.75" -> 15075.
+// Accepts only digits and at most one dot, with at most 2 decimals and at most 9 whole digits
+// (so the largest amount is 999999999.99). Rejects signs (+ -), spaces, letters, exponents (1e2).
+bool parseAmount(const string& s, long long& cents)
 {
-    int digits = 0, dots = 0, decimals = 0;
-    for (char c : s)
+    size_t dot = s.find('.');
+    string whole = (dot == string::npos) ? s : s.substr(0, dot);
+    string frac = (dot == string::npos) ? "" : s.substr(dot + 1);
+    if (whole.empty() && frac.empty())
     {
-        if (isdigit(static_cast<unsigned char>(c)))
+        return false; // no digits at all, e.g. "" or "."
+    }
+    if (whole.size() > 9 || frac.size() > 2)
+    {
+        return false; // too large, or more than 2 decimals
+    }
+    for (char c : whole + frac)
+    {
+        if (!isdigit(static_cast<unsigned char>(c)))
         {
-            digits++;
-            if (dots > 0)
-            {
-                decimals++;
-            }
-        }
-        else if (c == '.')
-        {
-            dots++;
-        }
-        else
-        {
-            return false; // any other character is invalid
+            return false; // letters, signs, spaces, or a second dot
         }
     }
-    if (digits == 0 || dots > 1 || decimals > 2)
+    while (frac.size() < 2)
     {
-        return false;
+        frac += '0'; // "150.5" -> 50 cents
     }
-
-    try
-    {
-        value = stod(s); // safe: only digits and one dot
-    }
-    catch (...)
-    {
-        return false; // number too large
-    }
-    return isfinite(value);
+    long long wholePart = whole.empty() ? 0 : stoll(whole);
+    cents = wholePart * 100 + stoll(frac);
+    return true;
 }
 
-double readAmount(const string& prompt, bool allowZero)
+long long readAmount(const string& prompt, bool allowZero)
 {
     while (true)
     {
-        double v = 0;
-        if (parseAmount(trim(readRaw(prompt)), v) && (allowZero || v > 0))
+        long long cents = 0;
+        if (parseAmount(trim(readRaw(prompt)), cents) && (allowZero || cents > 0))
         {
-            return v;
+            return cents;
         }
-        cout << "Invalid amount! Use a number with at most 2 decimals (e.g. 150 or 150.75).\n";
+        cout << AMOUNT_ERROR;
     }
 }
 
 // Enter returns -1, which means "keep the old value".
-double readOptionalAmount(const string& prompt)
+long long readOptionalAmount(const string& prompt)
 {
     while (true)
     {
@@ -171,12 +168,12 @@ double readOptionalAmount(const string& prompt)
         {
             return -1;
         }
-        double v = 0;
-        if (parseAmount(s, v))
+        long long cents = 0;
+        if (parseAmount(s, cents))
         {
-            return v;
+            return cents;
         }
-        cout << "Invalid amount! Use a number with at most 2 decimals (e.g. 150 or 150.75).\n";
+        cout << AMOUNT_ERROR;
     }
 }
 
